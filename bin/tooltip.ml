@@ -30,6 +30,10 @@ let lookup_type_info conn id loc =
   | Error message -> Log.warn (!%"fail: lookup_type_info '%s' : '%s'" id message);
                      None
 
+let used_by_item (dmod, dpath) =
+  let href = !%"%s.html#%s" dmod (Generate_index.sanitize_linkname dpath) in
+  Html.a ~href [Html.text (dmod ^ "." ^ dpath)]
+
 let make env current_module loc id kind =
   let is_black =
     match env.definition_blacklist with
@@ -52,13 +56,13 @@ let make env current_module loc id kind =
                  (fun tbl -> UsedByTable.find tbl (current_module, id))
     in
     Option.value ~default:[] defs
-    |> List.map (fun (dmod, _dpath) -> dmod)
-    |> list_uniq
-    |> List.filter (fun m -> m <> current_module)
-    |> List.map !%"<li>%s</li>"
+    |> list_group_by fst
+    |> List.filter (fun (dmod, _) -> dmod <> current_module)
+    |> List.map (fun (_, refs) -> List.hd refs)
+    |> List.map used_by_item
     |> function
       | [] -> None
-      | ms -> Some ("Used by\n<ul>" ^ String.concat "" ms ^ "</ul>")
+      | ms -> Some (!%"Used by\n%s" Html.(to_string @@ ul ms))
   in
   let source_url =
     match env.repository_root_url with

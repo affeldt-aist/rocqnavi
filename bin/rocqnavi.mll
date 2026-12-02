@@ -72,15 +72,15 @@ let default_stdlib_url_rocq = "https://rocq-prover.org/stdlib/"
 let default_corelib_url_rocq = "https://rocq-prover.org/corelib/"
 
 (* logical name with final '.' -> absolute or relative URL *)
-let documentation_urls : (string * string) list ref =
+let external_doc_urls : (string * string) list ref =
   ref [
       ("Coq.",     default_coqlib_url_coq8);
       ("Stdlib.",  default_stdlib_url_rocq);
       ("Corelib.", default_corelib_url_rocq);
     ]
 
-let add_documentation_url logicalname url =
-  documentation_urls := (logicalname ^ ".", url) :: !documentation_urls
+let add_external_doc_url logicalname url =
+  external_doc_urls := (logicalname ^ ".", url) :: !external_doc_urls
 
 let starts_with s x =
   let ls = String.length s and lx = String.length x in
@@ -99,7 +99,7 @@ let url_for_module xref_modules m =
       if Hashtbl.mem xref_modules m then m ^ ".html" else ("NOTFOUND the module url for "^m)
   | (pref, url) :: rem ->
       if starts_with m pref then url_concat url m ^ ".html" else url_for rem
-  in url_for !documentation_urls
+  in url_for !external_doc_urls
 
 let directory_mappings : Directory_mappings.t ref = ref Directory_mappings.empty
 
@@ -778,7 +778,7 @@ let main () =
       "<title>  Set the title of the index.html";
     "-base", Arg.String (fun s -> logical_name_base := s ^ "."),
       "DEPRECATED: use -Q\n<coqdir>  Set the name space for the modules being processed";
-    "-coqlib", Arg.String (fun s -> add_documentation_url "Stdlib" s),
+    "-coqlib", Arg.String (fun s -> add_external_doc_url "Stdlib" s),
       (!%"<url>   Set URL for Rocq standard library (default: %s)"
          default_stdlib_url_rocq);
     "-d", Arg.Set_string output_dir,
@@ -793,7 +793,7 @@ let main () =
       (let x = ref "" in
        Arg.Tuple [
          Arg.Set_string x;
-         Arg.String (fun y -> add_documentation_url y !x)
+         Arg.String (fun y -> add_external_doc_url y !x)
        ]),
       "<url> <coqdir> Set base URL for linking references whose names start with <coqdir>";
     "-no-css", Arg.Clear generate_css,
