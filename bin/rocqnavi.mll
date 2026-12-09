@@ -280,9 +280,9 @@ let ident_partial ?classes env pos id loc =
     | Link (pos', p) ->
        let text = html_escaped (name pos' id) in
        if String.trim text = "" then
-         pos', !%"<span class=\"%s\">%s</span>" classes text
+         pos', !%"<span id=\"ref:%d\" class=\"%s\">%s</span>" pos classes text
        else
-         pos', !%"<span class=\"%s link\"><a href=\"%s\">%s</a></span>" classes p text
+         pos', !%"<span id=\"ref:%d\" class=\"%s link\"><a href=\"%s\">%s</a></span>" pos classes p text
     | Anchors (pos', ps) ->
        let classes = classes ^ " anchor" in
        (pos', nested_ids_anchor env classes ps (name pos' id) loc)
@@ -879,7 +879,7 @@ let main () =
            repository_root_url = repo_root;
            directory_mappings = !directory_mappings;
            usedby_table = if !file_references_on_right_pane then
-                            Some (UsedByTable.create_inv_map_from_globs !globs)
+                            Some (UsedByTable.from_globs !globs)
                           else None;
            custom_css_file = custom_css_filename;
            definition_blacklist = index_blacklist_opt;
