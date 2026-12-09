@@ -2,7 +2,7 @@ type path = string * string
 
 type t
 
-val find : t -> path -> (path list) option
+val find : t -> path -> (path * int list) list option
 
 val from_globs : Glob.t list -> t
 

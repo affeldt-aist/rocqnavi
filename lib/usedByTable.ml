@@ -2,7 +2,8 @@ open Common
 open Glob
 
 type path = string * string (* section_path, identifier *)
-type grp = path * path list
+type refpos = path * int
+type grp = path * refpos list (* definition, references *)
 
 module Key = struct
   type t = path
@@ -11,7 +12,7 @@ end
 
 module Map = Map.Make (Key)
 
-type t = path list Map.t
+type t = (path * int list) list Map.t
 
 (* [Def x; Ref a; Def y; Ref b; Ref c] --> [ (Def x, [a]), (Def y, [b;c]) ] *)
 let group_by_definitions entries =
@@ -50,7 +51,7 @@ let path sp id =
   | _   , "<>" -> sp
   | _   , _    -> sp ^ "." ^ id
 
-let path_of_def file_mod (def: def) =
+let path_of_def file_mod (def: def) : path =
   (file_mod, path def.section_path def.id)
 let path_of_ref ref =
   (ref.logical_path, path ref.section_path ref.id)
@@ -65,12 +66,17 @@ let sort entries =
   in
   List.sort compare entries
 
-let from_glob glob : grp list =
+let from_glob glob =
   sort glob.entries
   |> List.filter is_def_ref
   |> group_by_definitions
   |> List.map (fun (def, refs) ->
-      (path_of_def glob.file_module def, List.map path_of_ref refs |> list_uniq))
+      let def_path = path_of_def glob.file_module def in
+      let target_groups =
+        list_group_by path_of_ref refs
+        |> List.map (fun (p, rs) -> (p, List.map (fun r -> r.pos_from) rs))
+      in
+      (def_path, target_groups))
 
 
 let empty : t = Map.empty
@@ -82,14 +88,16 @@ let map_add_to_list key value map =
   in
   Map.update key f map
 
-let from_globs globs =
-  let add_grp_entries (def, refs) map =
-    List.fold_left (fun map ref -> map_add_to_list ref def map) map refs
+let from_globs globs : t =
+  let add_def_entries (def_path, target_groups) map =
+    List.fold_left (fun map (target_path, positions) ->
+        map_add_to_list target_path (def_path, positions) map)
+      map target_groups
   in
   (List.concat_map from_glob globs)
-  |> List.fold_left (fun map grp -> add_grp_entries grp map) Map.empty
+  |> List.fold_left (fun map entry -> add_def_entries entry map) Map.empty
 
-let find map ref : path list option =
+let find map ref : (path * int list) list option =
   Map.find_opt ref map
 
 (* Module-level aggregates built on top of the per-identifier table above.
@@ -99,9 +107,9 @@ let find map ref : path list option =
 (* Modules that reference some identifier defined in [module_name]
    (displayed as "Used by"). *)
 let referencing_modules table module_name =
-  Map.fold (fun (ref_mod, _ref_id) defs acc ->
+  Map.fold (fun (ref_mod, _ref_id) uses acc ->
       if ref_mod = module_name then
-        List.map fst defs @ acc
+        List.map (fun ((def_mod, _), _positions) -> def_mod) uses @ acc
       else acc)
     table []
   |> list_uniq
@@ -110,8 +118,8 @@ let referencing_modules table module_name =
 (* Modules defining an identifier referenced from some definition of
    [module_name] (displayed as "Uses"). *)
 let referenced_modules table module_name =
-  Map.fold (fun (ref_mod, _ref_id) defs acc ->
-      if List.exists (fun (def_mod, _) -> def_mod = module_name) defs then
+  Map.fold (fun (ref_mod, _ref_id) uses acc ->
+      if List.exists (fun ((def_mod, _), _positions) -> def_mod = module_name) uses then
         ref_mod :: acc
       else acc)
     table []

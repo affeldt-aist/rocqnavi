@@ -30,9 +30,18 @@ let lookup_type_info conn id loc =
   | Error message -> Log.warn (!%"fail: lookup_type_info '%s' : '%s'" id message);
                      None
 
-let used_by_item (dmod, dpath) =
-  let href = !%"%s.html#%s" dmod (Generate_index.sanitize_linkname dpath) in
-  Html.a ~href [Html.text (dmod ^ "." ^ dpath)]
+let used_by_item (dmod, refs) : Html.elem = (*((dmod, dpath), positions) = *)
+  let summary = [Html.text dmod] in
+  let children =
+    refs
+    |> List.concat_map (fun ((_, path), ps) -> List.map (fun pos -> (path, pos)) ps)
+    |> List.map (fun (path, pos) ->
+           let href = !%"%s.html#ref:%d" dmod pos in
+           Html.a ~href [Html.text (!%"%s %d" path pos)])
+  in
+  Html.details ~summary [Html.ul children]
+(*  let href = !%"%s.html#ref:%d" dmod (List.hd positions) in
+  Html.a ~href [Html.text (dmod ^ "." ^ dpath)] *)
 
 let make env current_module loc id kind =
   let is_black =
@@ -56,9 +65,8 @@ let make env current_module loc id kind =
                  (fun tbl -> UsedByTable.find tbl (current_module, id))
     in
     Option.value ~default:[] defs
-    |> list_group_by fst
+    |> list_group_by (fun ((dmod, _), _positions) -> dmod)
     |> List.filter (fun (dmod, _) -> dmod <> current_module)
-    |> List.map (fun (_, refs) -> List.hd refs)
     |> List.map used_by_item
     |> function
       | [] -> None
