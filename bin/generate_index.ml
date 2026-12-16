@@ -226,7 +226,6 @@ let generate_with_capital ?repo_root ?custom_css_file output_dir proj_name table
     write_html_file ?repo_root ?custom_css_file all_files body filename title proj_name
 
 let overwrite_dot_file_with_url xref_table dot_file = (* dirty *)
-  let dot_content = String.concat "\n" (Common.read_lines dot_file) in
   let all_hb_defs =
     XrefTable.fold (fun (mod_,_) (_, xref) store ->
         match xref with
@@ -246,8 +245,10 @@ let overwrite_dot_file_with_url xref_table dot_file = (* dirty *)
         (mod_, String.sub path 0 (String.length path - String.length ".pack_")))
   in
   let node_with_node (mod_, name) =
+    (* HB.graph replaces, for example, Monoid.Law → Monoid_Law. *)
+    let node_name = String.map (function '.' -> '_' | c -> c) name in
     let url = mod_ ^ ".html#" ^ name in
-    !%{|"%s" [URL="%s"]|}  name url
+    !%{|"%s" [label="%s", URL="%s"]|} node_name name url
   in
   let links = String.concat ";\n" (List.map node_with_node hb_defs) in
   let target = {|  node [target="_blank"]|}(*リンクを別タブで表示*) in
