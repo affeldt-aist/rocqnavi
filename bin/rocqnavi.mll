@@ -245,7 +245,7 @@ let nested_ids_anchor env classes ids text loc =
     let divtag = Tooltip.tag_with_tooltip "span" id0 classes tooltip text in
      !%{|%s%s%s|} opens divtag closes
   | None ->
-    !%{|%s<span class="%s">%s</span>%s|} opens classes
+    !%{|%s<span class="%s"><a href="#%s" class="id">%s</a></span>%s|} opens classes id0
       (html_escaped text) closes
 
 let is_gallina_keyword id =
