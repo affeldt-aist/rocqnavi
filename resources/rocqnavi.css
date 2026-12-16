@@ -159,6 +159,14 @@ a[target="_blank"]::after {
   vertical-align: middle;
 }
 
+a.id:link, a.id:visited {
+  color: inherit;
+  text-decoration: none;
+}
+a.id:hover {
+  text-decoration: underline;
+}
+
 .coq :target {
   background-color: yellow;
   transition: background-color 0.5s;

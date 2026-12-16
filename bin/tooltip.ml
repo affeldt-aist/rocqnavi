@@ -19,8 +19,11 @@ let span_of_tooltip_area content =
 
 let tag_with_tooltip tagname name classes tooltip_content display_text =
   let tooltip = span_of_tooltip_area tooltip_content in
+  let linked_text =
+    !%{|<a href="#%s" class="id">%s</a>|} name (html_escaped display_text)
+  in
   !%{|<%s name="%s" class="%s tooltip">%s%s</%s>|} tagname name classes
-    (html_escaped display_text) tooltip tagname
+    linked_text tooltip tagname
 
 let lookup_type_info conn id loc =
   let position = Lexing.(loc.pos_lnum - 1, loc.pos_cnum - loc.pos_bol + 1) in
