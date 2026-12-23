@@ -225,40 +225,17 @@ let generate_with_capital ?repo_root ?custom_css_file output_dir proj_name table
     in
     write_html_file ?repo_root ?custom_css_file all_files body filename title proj_name
 
-let overwrite_dot_file_with_url xref_table dot_file = (* dirty *)
-  let all_hb_defs =
-    XrefTable.fold (fun (mod_,_) (_, xref) store ->
-        match xref with
-        | Defs ds ->
-          begin match List.find_opt (fun def ->
-              String.ends_with ~suffix:".pack_" (D.path def)) ds with
-            | Some def ->
-              (mod_, D.path def) :: store
-            | None -> store
-          end
-        | _ -> store)
-      xref_table []
-  in
-  let hb_defs =
-    all_hb_defs
-    |> List.map (fun (mod_, path) ->
-        (mod_, String.sub path 0 (String.length path - String.length ".pack_")))
-  in
-  let node_with_node (mod_, name) =
-    (* HB.graph replaces, for example, Monoid.Law → Monoid_Law. *)
-    let node_name = String.map (function '.' -> '_' | c -> c) name in
-    let url = mod_ ^ ".html#" ^ name in
-    !%{|"%s" [label="%s", URL="%s"]|} node_name name url
-  in
-  let links = String.concat ";\n" (List.map node_with_node hb_defs) in
-  let target = {|  node [target="_blank"]|}(*リンクを別タブで表示*) in
-  let lines = Common.read_lines dot_file in
-  let lines = match lines with (* insert links to second line *)
-     | line1 :: rest -> line1 :: target :: links :: rest
-     | [] ->
-       failwith ("empty lines: " ^ dot_file)
-  in
-  Common.write_lines dot_file lines
+let all_defs_of_xref_table xref_table =
+  XrefTable.fold (fun (mod_,_) (_, xref) store ->
+      match xref with
+      | XrefTable.Defs ds -> List.map (fun def -> (mod_, D.path def)) ds @ store
+      | _ -> store)
+    xref_table []
+
+let overwrite_dot_file_with_url xref_table dot_file =
+  Hbgraph.load dot_file
+  |> Hbgraph.embed_urls (all_defs_of_xref_table xref_table)
+  |> Hbgraph.save dot_file
 
 let generate_hierarchy_graph title xref_table output_dir ?style dot_file =
   overwrite_dot_file_with_url xref_table dot_file;

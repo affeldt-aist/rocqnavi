@@ -3,6 +3,6 @@
 (library
  (name rocqnavi_lib)
  (wrapped false)
- (libraries str unix)
+ (libraries str unix ocamlgraph)
  (flags
   (:standard -warn-error -A)))

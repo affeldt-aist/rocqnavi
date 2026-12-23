@@ -26,6 +26,7 @@
   ocamlfind
   dune-glob
   yojson
+  ocamlgraph
   (coq-lsp :with-test)
   (rocq-hierarchy-builder :with-test)
   (alcotest :with-test)))
