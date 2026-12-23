@@ -13,21 +13,25 @@ let parse_prompt line =
      Error
        (!%"Rocqtop_command.parse_prompt End_of_file: line: '%s'" line)
 
-let read_until_prompt ?(msg="") stderr =
-  let rec iter max_count stderrs =
-    if max_count <= 0 then (Log.warn (!%"Rocqtop_command Max loop: %s" msg); List.rev stderrs) else
+let read_until_prompt ?(timeout_sec=1000.) ?(msg="") stderr =
+  let deadline = Unix.gettimeofday () +. timeout_sec in
+  let rec iter stderrs =
+    if Unix.gettimeofday () > deadline then
+      (Log.warn (!%"Rocqtop_command timeout %.0f sec: %s" timeout_sec msg);
+       List.rev stderrs)
+    else
     (* wait the response *)
     let timeout_sec = 10. in
     match Command.input_line_with_timeout timeout_sec stderr with
     | Some line ->
        begin match parse_prompt line with
        | Ok prompt -> List.rev stderrs
-       | Error err -> iter (max_count - 1) (err::stderrs)
+       | Error err -> iter (err::stderrs)
        end
     | None -> Log.debug (!%"Rocqtop_command Timeout: %s" msg);
-              iter (max_count - 1) stderrs
+              iter stderrs
   in
-  iter 100 []
+  iter []
 
 let send (i, o, e) coq_command =
   Log.debug (!%"Rocqtop_command: %s" coq_command);
